@@ -40,6 +40,10 @@ build/Release
 # Dependency directories
 node_modules/
 jspm_packages/
+.learncode/
+
+# Generated test data (recreate with: node data/generate.ts)
+data/*.ndjson
 
 # Snowpack dependency directory (https://snowpack.dev/)
 web_modules/
