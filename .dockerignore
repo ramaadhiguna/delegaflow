@@ -1,0 +1,27 @@
+# Files Docker should NOT send to the builder (the "build context").
+#
+# "docker build ." sends the whole directory to the Docker daemon before building.
+# Without this file that would include node_modules, the 733 MB test data, .git and
+# the .learncode reference copy: slow builds, and things that must not end up in an image.
+# Same pattern syntax as .gitignore.
+
+# Installed inside the image by "npm ci" (and host modules may not match Alpine Linux)
+node_modules
+
+# Test data is generated inside the image (Dockerfile stage 2)
+data/*.ndjson
+
+# Reference copy and editor/VCS folders: not part of the app
+.learncode
+.git
+.vscode
+
+# Secrets and logs must never be baked into an image
+.env
+.env.*
+*.log
+
+# Docker's own files aren't needed inside the image
+Dockerfile
+.dockerignore
+compose.yaml
