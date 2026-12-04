@@ -4,6 +4,8 @@ import type { Streams } from './src/ws/types.ts';
 import { handleMessage } from './src/ws/server.ts';
 import { port } from './serverConfig.ts';
 import { createOrdersRouter } from './src/orders/routes.ts';
+import { createAuthRouter } from './src/auth/routes.ts';
+import { requireAuth, tokenVerifier } from './src/auth/token.ts';
 
 const app = express();
 
@@ -13,9 +15,24 @@ const server = app.listen(port, () => {
         `WebSocket endpoint: ws://localhost:${port}/ws`,
     );
 });
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
-app.use('/orders', createOrdersRouter());
+app.use('/orders', requireAuth, createOrdersRouter());
+app.use('/auth', createAuthRouter());
+
+server.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url ?? '', 'http://localhost');
+    const token = url.searchParams.get('token');
+    const username = url.pathname === '/ws' && token ? tokenVerifier('access', token) : null;
+
+    if (!username) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+    }
+
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
 
 wss.on('connection', (ws) => {
     const streams: Streams = new Map();

@@ -6,17 +6,17 @@ const secret = (name: string, devFallback: string) => {
     return devFallback;
 };
 
-const ttl = (name: string, devFallback: number) => {
-    const value = process.env[name];
-    if (value) return parseInt(value, 10);
-    return devFallback;
+const positiveInt = (name: string, fallback: number) => {
+    const value = Number(process.env[name]);
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback;
 };
 
+export const workerPoolSize = positiveInt('AUTH_WORKER_POOL_SIZE', 2);
 export const port = process.env.PORT || 3000;
 export const token = {
     accessTokenSecret: secret('ACCESS_TOKEN_SECRET', 'dev-only-access-secret'),
-    accessTokenTTL: ttl('ACCESS_TOKEN_TTL', 15 * 60),
+    accessTokenTTL: positiveInt('ACCESS_TOKEN_TTL', 15 * 60),
     refreshTokenSecret: secret('REFRESH_TOKEN_SECRET', 'dev-only-refresh-secret'),
-    refreshTokenTTL: ttl('REFRESH_TOKEN_TTL', 7 * 24 * 60 * 60),
+    refreshTokenTTL: positiveInt('REFRESH_TOKEN_TTL', 7 * 24 * 60 * 60),
     algorithm: 'HS256' as Algorithm,
 };
