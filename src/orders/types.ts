@@ -20,12 +20,3 @@ export type Batch = {
     nextCursor: number | null;
     prevCursor?: number | null;
 };
-
-export type Streams = Map<string, AbortController>;
-export type Reply = (type: string, payload?: unknown) => Promise<void>;
-export type Handler = (context: {
-    id: string;
-    payload: any;
-    reply: Reply;
-    streams: Streams;
-}) => Promise<void>;
