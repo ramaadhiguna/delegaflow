@@ -1,24 +1,31 @@
 import express from 'express';
 import { WebSocketServer } from 'ws';
+import type { Streams } from './src/ws/types.ts';
+import { handleMessage } from './src/ws/server.ts';
+import { port } from './serverConfig.ts';
+import { createOrdersRouter } from './src/orders/routes.ts';
 
 const app = express();
-const port = process.env.PORT || 3000;
 
 const server = app.listen(port, () => {
-    console.log(`Server is running on port ${port}`);
+    console.log(
+        `Server is running on port ${port}`,
+        `WebSocket endpoint: ws://localhost:${port}/ws`,
+    );
 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 
-app.get('/', (req, res) => {
-    res.send('Hello, World!');
-});
+app.use('/orders', createOrdersRouter());
 
-const wss = new WebSocketServer({ server, path: '/ws' });
-wss.on('connection', (ws: WebSocket) => {
-    try {
-        ws.onmessage = (event) => {
-            ws.send(JSON.parse(event.data).type);
-        };
-    } catch (error) {
-        console.error('Error occurred while handling WebSocket message:', error);
-    }
+wss.on('connection', (ws) => {
+    const streams: Streams = new Map();
+    ws.on('close', () => streams.forEach((controller) => controller.abort()));
+    ws.on('error', (error) => console.error('WS connection error:', error.message));
+    ws.on('message', async (raw) => {
+        try {
+            await handleMessage(ws, streams, raw);
+        } catch (error) {
+            console.error('WS message failed:', error);
+        }
+    });
 });
