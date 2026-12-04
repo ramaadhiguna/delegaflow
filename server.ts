@@ -28,6 +28,11 @@ app.use((req, res, next) => {
     );
     next();
 });
+
+app.get('/healthz', (req, res) => {
+    res.status(shuttingDown ? 503 : 200).send(shuttingDown ? 'shutting down' : 'ok');
+});
+
 app.use('/orders', requireAuth, createOrdersRouter());
 app.use('/auth', createAuthRouter());
 
