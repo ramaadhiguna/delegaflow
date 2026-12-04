@@ -6,6 +6,7 @@ import { port } from './serverConfig.ts';
 import { createOrdersRouter } from './src/orders/routes.ts';
 import { createAuthRouter } from './src/auth/routes.ts';
 import { requireAuth, tokenVerifier } from './src/auth/token.ts';
+import { workerPool } from './src/workers/pool.ts';
 
 const app = express();
 
@@ -17,6 +18,16 @@ const server = app.listen(port, () => {
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
+let shuttingDown = false;
+
+app.use((req, res, next) => {
+    if (shuttingDown) res.set('Connection', 'close');
+    res.set(
+        'X-Served-By',
+        `instance-${process.env.NODE_APP_INSTANCE ?? 'standalone'}/pid-${process.pid}`,
+    );
+    next();
+});
 app.use('/orders', requireAuth, createOrdersRouter());
 app.use('/auth', createAuthRouter());
 
@@ -46,3 +57,18 @@ wss.on('connection', (ws) => {
         }
     });
 });
+
+const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    wss.clients.forEach((ws) => ws.close(1001, 'Server restarting'));
+    setTimeout(() => {
+        server.close(async () => {
+            await workerPool.close();
+            process.exit(0);
+        });
+    }, 1000);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
