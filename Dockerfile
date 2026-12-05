@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ------------------------------------------------------------------------------
-# Stage 1: install production dependencies
+# Stage 1: install dependencies (without devDependencies)
 # ------------------------------------------------------------------------------
 FROM node:26-alpine AS deps
 WORKDIR /app
@@ -29,24 +29,19 @@ RUN node data/generate.ts ${ORDER_COUNT}
 # ------------------------------------------------------------------------------
 FROM node:26-alpine
 
-ENV NODE_ENV=production \
-    PORT=3000 \
-    PM2_INSTANCES=4 \
-    AUTH_WORKER_POOL_SIZE=2 \
-    PM2_LOG_FILES=false \
-    PATH=/app/node_modules/.bin:$PATH
+ENV PORT=3000 \
+    AUTH_WORKER_POOL_SIZE=2
 
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=data /app/data/orders.ndjson ./data/orders.ndjson
 
-COPY package.json ecosystem.config.cjs server.ts serverConfig.ts ./
+COPY package.json server.ts serverConfig.ts ./
 COPY src ./src
 
 # Don't run as root. The official Node images ship a "node" user (uid 1000).
-# The app only reads its files, so they can stay owned by root. PM2 writes its state
-# to /home/node/.pm2, which the node user owns.
+# The app only reads its files, so they can stay owned by root.
 USER node
 
 EXPOSE 3000
@@ -54,8 +49,8 @@ EXPOSE 3000
 # Docker runs this command every 10 s inside the container and marks the container
 # "healthy" or "unhealthy" (see "docker ps"). /healthz returns 200 normally and 503
 # while shutting down. wget is the small BusyBox version that comes with Alpine.
-# --start-period gives PM2 time to start all instances before failures count.
+# --start-period gives the app time to start before failures count.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
 
-CMD ["pm2-runtime", "ecosystem.config.cjs"]
+CMD ["node", "server.ts"]

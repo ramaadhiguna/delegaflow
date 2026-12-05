@@ -1,15 +1,3 @@
-# Docker Compose: the "docker run" settings written down in a file, so you don't
-# have to remember the flags.
-#
-#   docker compose up --build    build the image (if needed) and start; Ctrl+C stops
-#   docker compose up -d         start in the background
-#   docker compose logs -f       follow the logs (all 4 PM2 instances)
-#   docker compose ps            status, including the HEALTHCHECK result
-#   docker compose down          stop and remove the container
-#
-# Compose reads a ".env" file next to this one (already git-ignored) and fills in
-# the ${...} values below from it, or from your shell environment.
-
 services:
     api:
         build:
@@ -20,7 +8,6 @@ services:
         ports:
             - '3000:3000'
         environment:
-            PM2_INSTANCES: ${PM2_INSTANCES:-4}
             AUTH_WORKER_POOL_SIZE: ${AUTH_WORKER_POOL_SIZE:-2}
             ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-compose-dev-access-secret}
             REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-compose-dev-refresh-secret}
